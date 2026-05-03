@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 // Bring in our beautiful new components!
@@ -15,11 +15,33 @@ const defaultCategories = ['Food', 'Smokes', 'Transport', 'Others'];
 export default function HomeScreen() {
   const [expenses, setExpenses] = useState<any[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
+  const [filter, setFilter] = useState('All');
 
   // Modals Visibility & Editing State
   const [expenseModalVisible, setExpenseModalVisible] = useState(false);
   const [categoryModalVisible, setCategoryModalVisible] = useState(false);
   const [editingExpenseData, setEditingExpenseData] = useState<any>(null);
+
+  // The magic logic: This automatically recalculates when 'expenses' or 'filter' changes
+  const filteredExpenses = useMemo(() => {
+    const now = new Date();
+    return expenses.filter(item => {
+      if (filter === 'All') return true;
+
+      // Convert saved string date back to Date object
+      const itemDate = new Date(item.fullDate);
+
+      if (filter === 'Today') {
+        return itemDate.toDateString() === now.toDateString();
+      }
+
+      if (filter === 'Month') {
+        return itemDate.getMonth() === now.getMonth() &&
+          itemDate.getFullYear() === now.getFullYear();
+      }
+      return true;
+    });
+  }, [expenses, filter]);
 
   useEffect(() => {
     loadData();
@@ -38,7 +60,7 @@ export default function HomeScreen() {
 
   const calculateTotal = () => {
     let total = 0;
-    expenses.forEach((item) => {
+    filteredExpenses.forEach((item) => {
       const cleanString = item.cost.replace('K', '').replace(',', '');
       total += Number(cleanString);
     });
@@ -128,15 +150,26 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.dashboardCard}>
-        <Text style={styles.dashboardTitle}>Total Spent</Text>
+        <Text style={styles.dashboardTitle}>Total {filter}</Text>
         <Text style={styles.dashboardTotal}>K {calculateTotal()}</Text>
+      </View>
+      <View style={styles.filterRow}>
+        {['All', 'Today', 'Month'].map((f) => (
+          <TouchableOpacity
+            key={f}
+            style={[styles.filterBtn, filter === f && styles.filterBtnActive]}
+            onPress={() => setFilter(f)}
+          >
+            <Text style={[styles.filterText, filter === f && styles.filterTextActive]}>{f}</Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
       <Text style={styles.header}>Recent Expenses (Tap to edit)</Text>
 
       {/* 1. Using our ExpenseCard Component */}
       <FlatList
-        data={expenses}
+        data={filteredExpenses}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => (
@@ -182,4 +215,9 @@ const styles = StyleSheet.create({
   header: { fontSize: 18, fontWeight: 'bold', marginBottom: 15, color: '#1F2937' },
   fab: { position: 'absolute', bottom: 30, right: 30, backgroundColor: '#10B981', width: 60, height: 60, borderRadius: 30, justifyContent: 'center', alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 5, elevation: 5 },
   fabIcon: { fontSize: 30, color: 'white', fontWeight: 'bold' },
+  filterRow: { flexDirection: 'row', justifyContent: 'center', marginBottom: 15, gap: 10 },
+  filterBtn: { paddingVertical: 8, paddingHorizontal: 20, borderRadius: 20, backgroundColor: '#E5E7EB' },
+  filterBtnActive: { backgroundColor: '#3B82F6' },
+  filterText: { color: '#4B5563', fontWeight: '600' },
+  filterTextActive: { color: '#FFFFFF' },
 });
