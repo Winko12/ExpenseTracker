@@ -90,9 +90,10 @@ export default function HomeScreen() {
     if (filterMode === 'Month') return `Total (${MONTHS[filterDate.getMonth()]} ${filterDate.getFullYear()})`;
   };
 
-  // --- EXPENSE Logic ---
+  // --- EXPENSE Logic in index.tsx ---
   const handleSaveExpense = async (data: any) => {
-    const { reason, cost, note, category, date } = data;
+    // NEW: We extract paymentMethod here!
+    const { reason, cost, note, category, date, paymentMethod } = data;
     if (reason === '' || cost === '') return Alert.alert('Error', 'Please enter reason and cost!');
 
     const costFormatted = 'K' + Number(cost).toLocaleString();
@@ -102,13 +103,15 @@ export default function HomeScreen() {
     let updatedExpenses;
     if (editingExpenseData) {
       updatedExpenses = expenses.map(e => e.id === editingExpenseData.id
-        ? { ...e, reason, cost: costFormatted, note, category, date: dateStr, time: timeStr, fullDate: date.toISOString() }
+        // NEW: Save paymentMethod
+        ? { ...e, reason, cost: costFormatted, note, category, date: dateStr, time: timeStr, fullDate: date.toISOString(), paymentMethod }
         : e);
     } else {
       updatedExpenses = [{
         id: Math.random().toString(),
         date: dateStr, time: timeStr, fullDate: date.toISOString(),
-        reason, cost: costFormatted, note, category
+        // NEW: Save paymentMethod
+        reason, cost: costFormatted, note, category, paymentMethod
       }, ...expenses];
     }
 
