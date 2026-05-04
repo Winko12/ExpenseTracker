@@ -1,16 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Dimensions, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { PieChart } from 'react-native-chart-kit';
 
 const screenWidth = Dimensions.get('window').width;
-
-// A professional color palette that the chart will pick from!
-const CHART_COLORS = ['#10B981', '#EF4444', '#F59E0B', '#3B82F6', '#8B5CF6', '#EC4899', '#14B8A6', '#F97316', '#6366F1', '#84CC16'];
+const CHART_COLORS = ['#10B981', '#EF4444', '#F59E0B', '#3B82F6', '#8B5CF6', '#EC4899'];
 
 export default function ChartScreen() {
-    const [chartData, setChartData] = useState<any[]>([]);
+    const [categoryData, setCategoryData] = useState<any[]>([]);
+    const [paymentData, setPaymentData] = useState<any[]>([]);
 
     useFocusEffect(
         useCallback(() => {
@@ -24,65 +23,77 @@ export default function ChartScreen() {
             if (savedData !== null) {
                 const expenses = JSON.parse(savedData);
 
-                // 1. We create an empty dictionary to hold the totals
-                const groupedAmounts: { [key: string]: number } = {};
+                const groupedCategories: { [key: string]: number } = {};
+                const groupedPayments: { [key: string]: number } = { 'Cash': 0, 'KBZPay': 0 };
 
-                // 2. We loop through every expense and add it to its dynamic bucket!
                 expenses.forEach((item: any) => {
                     const cost = Number(item.cost.replace('K', '').replace(/,/g, ''));
                     const cat = item.category || 'Others';
+                    const payMethod = item.paymentMethod || 'Cash';
 
-                    if (groupedAmounts[cat]) {
-                        groupedAmounts[cat] += cost;
-                    } else {
-                        groupedAmounts[cat] = cost;
-                    }
+                    // Group by Category
+                    groupedCategories[cat] = (groupedCategories[cat] || 0) + cost;
+                    // Group by Payment Method
+                    groupedPayments[payMethod] += cost;
                 });
 
-                // 3. We turn our dictionary into the exact format the PieChart needs
-                const finalData = Object.keys(groupedAmounts).map((catName, index) => ({
+                // Format Category Data
+                const finalCatData = Object.keys(groupedCategories).map((catName, index) => ({
                     name: catName,
-                    amount: groupedAmounts[catName],
-                    // Pick a dynamic color based on the index loop
+                    amount: groupedCategories[catName],
                     color: CHART_COLORS[index % CHART_COLORS.length],
-                    legendFontColor: '#374151',
-                    legendFontSize: 14
+                    legendFontColor: '#374151', legendFontSize: 13
                 }));
 
-                setChartData(finalData);
+                // Format Payment Data
+                const finalPayData = [
+                    { name: 'Cash', amount: groupedPayments['Cash'], color: '#10B981', legendFontColor: '#374151', legendFontSize: 13 },
+                    { name: 'KBZPay', amount: groupedPayments['KBZPay'], color: '#3B82F6', legendFontColor: '#374151', legendFontSize: 13 },
+                ].filter(item => item.amount > 0);
+
+                setCategoryData(finalCatData);
+                setPaymentData(finalPayData);
             }
         } catch (error) {
-            console.log("Error loading data", error);
+            console.log("Error", error);
         }
     };
 
+    const chartConfig = { color: (opacity = 1) => `rgba(0, 0, 0, ${opacity})` };
+
     return (
-        <View style={styles.container}>
+        <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
             <Text style={styles.header}>Expense Analytics</Text>
 
-            {chartData.length > 0 ? (
-                <View style={styles.chartCard}>
-                    <PieChart
-                        data={chartData}
-                        width={screenWidth - 40}
-                        height={220}
-                        chartConfig={{ color: (opacity = 1) => `rgba(0, 0, 0, ${opacity})` }}
-                        accessor={"amount"}
-                        backgroundColor={"transparent"}
-                        paddingLeft={"15"}
-                        absolute
-                    />
-                </View>
+            {categoryData.length > 0 ? (
+                <>
+                    <View style={styles.chartCard}>
+                        <Text style={styles.cardTitle}>Spending by Category</Text>
+                        <PieChart
+                            data={categoryData} width={screenWidth - 40} height={200}
+                            chartConfig={chartConfig} accessor={"amount"} backgroundColor={"transparent"} paddingLeft={"15"} absolute
+                        />
+                    </View>
+
+                    <View style={[styles.chartCard, { marginBottom: 50 }]}>
+                        <Text style={styles.cardTitle}>Cash vs KBZPay</Text>
+                        <PieChart
+                            data={paymentData} width={screenWidth - 40} height={200}
+                            chartConfig={chartConfig} accessor={"amount"} backgroundColor={"transparent"} paddingLeft={"15"} absolute
+                        />
+                    </View>
+                </>
             ) : (
-                <Text style={styles.emptyText}>Add some expenses to see your chart!</Text>
+                <Text style={styles.emptyText}>Add some expenses to see your charts!</Text>
             )}
-        </View>
+        </ScrollView>
     );
 }
 
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#F3F4F6', paddingHorizontal: 20, paddingTop: 50 },
     header: { fontSize: 24, fontWeight: 'bold', marginBottom: 20, color: '#1F2937' },
-    chartCard: { backgroundColor: '#FFFFFF', paddingVertical: 20, borderRadius: 16, alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 10, elevation: 3 },
+    chartCard: { backgroundColor: '#FFFFFF', paddingVertical: 20, borderRadius: 16, alignItems: 'center', marginBottom: 20, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 10, elevation: 3 },
+    cardTitle: { fontSize: 16, fontWeight: 'bold', color: '#4B5563', marginBottom: 10, alignSelf: 'flex-start', marginLeft: 20 },
     emptyText: { fontSize: 16, color: '#6B7280', textAlign: 'center', marginTop: 50 }
 });
