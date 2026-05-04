@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system'; // EXPORT TOOL
 import * as Sharing from 'expo-sharing'; // SHARE TOOL
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View, useColorScheme } from 'react-native';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 
 import AddExpenseModal from '../../components/AddExpenseModal';
@@ -13,6 +13,8 @@ import ManageCategoryModal from '../../components/ManageCategoryModal';
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export default function HomeScreen() {
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
   const [expenses, setExpenses] = useState<any[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
 
@@ -30,6 +32,14 @@ export default function HomeScreen() {
   const [pendingFilterMode, setPendingFilterMode] = useState('Month');
 
   useEffect(() => { loadData(); }, []);
+
+  const theme = {
+    bg: isDark ? '#121212' : '#F3F4F6',
+    card: isDark ? '#1E1E1E' : '#FFFFFF',
+    text: isDark ? '#FFFFFF' : '#1F2937',
+    subText: isDark ? '#9CA3AF' : '#6B7280',
+    input: isDark ? '#2D2D2D' : '#FFFFFF',
+  };
 
   const loadData = async () => {
     const savedExp = await AsyncStorage.getItem('my-expenses-memory');
@@ -117,11 +127,11 @@ export default function HomeScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.bg }]}>
 
       {/* HEADER WITH EXPORT BUTTON */}
       <View style={styles.topHeader}>
-        <Text style={styles.appName}>MyWallet</Text>
+        <Text style={[styles.appName, { color: theme.text }]}>My Wallet</Text>
         <TouchableOpacity style={styles.exportBtn} onPress={exportToCSV}>
           <Ionicons name="download-outline" size={20} color="white" />
           <Text style={styles.exportBtnText}>CSV</Text>
@@ -138,22 +148,22 @@ export default function HomeScreen() {
 
       {/* FILTER BAR */}
       <View style={styles.filterRow}>
-        <TouchableOpacity style={[styles.filterBtn, filterMode === 'All' && styles.filterBtnActive]} onPress={() => { setFilterMode('All') }}>
-          <Text style={[styles.filterText, filterMode === 'All' && styles.filterTextActive]}>All</Text>
+        <TouchableOpacity style={[styles.filterBtn, , { backgroundColor: isDark ? '#2D2D2D' : '#E5E7EB' }, filterMode === 'All' && styles.filterBtnActive]} onPress={() => { setFilterMode('All') }}>
+          <Text style={[styles.filterText, { color: theme.subText }, filterMode === 'All' && styles.filterTextActive]}>All</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.filterBtn, filterMode === 'Day' && styles.filterBtnActive]} onPress={() => { setPendingFilterMode('Day'); setFilterPickerVisible(true); }}>
-          <Text style={[styles.filterText, filterMode === 'Day' && styles.filterTextActive]}>{filterMode === 'Day' ? filterDate.toLocaleDateString() : 'Pick Day'}</Text>
+        <TouchableOpacity style={[styles.filterBtn, , { backgroundColor: isDark ? '#2D2D2D' : '#E5E7EB' }, filterMode === 'Day' && styles.filterBtnActive]} onPress={() => { setPendingFilterMode('Day'); setFilterPickerVisible(true); }}>
+          <Text style={[styles.filterText, { color: theme.subText }, filterMode === 'Day' && styles.filterTextActive]}>{filterMode === 'Day' ? filterDate.toLocaleDateString() : 'Pick Day'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.filterBtn, filterMode === 'Month' && styles.filterBtnActive]} onPress={() => { setPendingFilterMode('Month'); setFilterPickerVisible(true); }}>
-          <Text style={[styles.filterText, filterMode === 'Month' && styles.filterTextActive]}>{filterMode === 'Month' ? `${MONTHS[filterDate.getMonth()]} '${filterDate.getFullYear().toString().slice(2)}` : 'Pick Month'}</Text>
+        <TouchableOpacity style={[styles.filterBtn, , { backgroundColor: isDark ? '#2D2D2D' : '#E5E7EB' }, filterMode === 'Month' && styles.filterBtnActive]} onPress={() => { setPendingFilterMode('Month'); setFilterPickerVisible(true); }}>
+          <Text style={[styles.filterText, { color: theme.subText }, filterMode === 'Month' && styles.filterTextActive]}>{filterMode === 'Month' ? `${MONTHS[filterDate.getMonth()]} '${filterDate.getFullYear().toString().slice(2)}` : 'Pick Month'}</Text>
         </TouchableOpacity>
       </View>
 
       {/* SEARCH BAR */}
-      <View style={styles.searchContainer}>
-        <Ionicons name="search" size={20} color="#9CA3AF" style={styles.searchIcon} />
+      <View style={[styles.searchContainer, { backgroundColor: theme.card, borderColor: isDark ? '#333' : '#E5E7EB' }]}>
+        <Ionicons name="search" size={20} color={theme.subText} />
         <TextInput
-          style={styles.searchInput}
+          style={[styles.searchInput, { color: theme.text }]} placeholderTextColor={theme.subText}
           placeholder="Search reason or notes..."
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -161,25 +171,94 @@ export default function HomeScreen() {
       </View>
 
       <FlatList
-        data={filteredExpenses} keyExtractor={(item) => item.id} showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => <ExpenseCard item={item} onEdit={(data: any) => { setEditingExpenseData(data); setExpenseModalVisible(true); }} onDelete={handleDeleteExpense} />}
+        data={filteredExpenses}
+        keyExtractor={(item) => item.id}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 100 }} // Space for FAB
+        renderItem={({ item }) => (
+          <ExpenseCard
+            item={item}
+            onEdit={(data: any) => {
+              setEditingExpenseData(data);
+              setExpenseModalVisible(true);
+            }}
+            onDelete={handleDeleteExpense}
+          />
+        )}
+        ListEmptyComponent={
+          <View style={styles.emptyContainer}>
+            <Ionicons name="receipt-outline" size={60} color={theme.subText} />
+            <Text style={[styles.emptyText, { color: theme.subText }]}>
+              {searchQuery ? "No matching expenses found" : "No expenses for this period"}
+            </Text>
+          </View>
+        }
       />
 
-      <TouchableOpacity style={styles.fab} onPress={() => { setEditingExpenseData(null); setExpenseModalVisible(true); }}>
-        <Text style={styles.fabIcon}>+</Text>
+      {/* FAB - Floating Action Button */}
+      <TouchableOpacity
+        style={[styles.fab, { backgroundColor: isDark ? '#10B981' : '#059669' }]}
+        onPress={() => {
+          setEditingExpenseData(null);
+          setExpenseModalVisible(true);
+        }}
+        activeOpacity={0.7}
+      >
+        <Ionicons name="add" size={32} color="white" />
       </TouchableOpacity>
 
-      <AddExpenseModal visible={expenseModalVisible} onClose={() => setExpenseModalVisible(false)} onSave={handleSaveExpense} categories={categories} editingData={editingExpenseData} openManageCategories={() => setCategoryModalVisible(true)} />
-      <ManageCategoryModal visible={categoryModalVisible} onClose={() => setCategoryModalVisible(false)} categories={categories} onSave={() => { }} onDelete={() => { }} />
+      {/* --- MODALS --- */}
 
-      <DateTimePickerModal isVisible={isFilterPickerVisible} mode="date" onConfirm={(d) => { setFilterDate(d); setFilterMode(pendingFilterMode); setFilterPickerVisible(false); }} onCancel={() => setFilterPickerVisible(false)} />
+      {/* Add/Edit Expense */}
+      <AddExpenseModal
+        visible={expenseModalVisible}
+        onClose={() => setExpenseModalVisible(false)}
+        onSave={handleSaveExpense}
+        categories={categories}
+        editingData={editingExpenseData}
+        openManageCategories={() => setCategoryModalVisible(true)}
+      />
+
+      {/* Category Management */}
+      <ManageCategoryModal
+        visible={categoryModalVisible}
+        onClose={() => setCategoryModalVisible(false)}
+        categories={categories}
+        onSave={() => { /* Logic to save category list */ }}
+        onDelete={() => { /* Logic to remove category */ }}
+      />
+
+      {/* Date Picker for Filtering */}
+      <DateTimePickerModal
+        isVisible={isFilterPickerVisible}
+        mode={pendingFilterMode === 'Month' ? 'date' : 'date'} // Note: standard picker handles both; logic is in the 'onConfirm'
+        onConfirm={(d) => {
+          setFilterDate(d);
+          setFilterMode(pendingFilterMode);
+          setFilterPickerVisible(false);
+        }}
+        onCancel={() => setFilterPickerVisible(false)}
+        isDarkModeEnabled={isDark}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F3F4F6', paddingHorizontal: 20, paddingTop: 10 },
-
+  container: { flex: 1, backgroundColor: '#F3F4F6', paddingHorizontal: 20, paddingTop: 40 },
+  // Add these to your styles object
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 60,
+    opacity: 0.6,
+  },
+  emptyText: {
+    marginTop: 10,
+    fontSize: 16,
+    fontWeight: '500',
+    textAlign: 'center',
+  },
   topHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15, marginTop: 10 },
   appName: { fontSize: 22, fontWeight: 'bold', color: '#1F2937' },
   exportBtn: { flexDirection: 'row', backgroundColor: '#374151', paddingHorizontal: 15, paddingVertical: 8, borderRadius: 20, alignItems: 'center', gap: 5 },
@@ -206,6 +285,18 @@ const styles = StyleSheet.create({
   searchIcon: { marginRight: 10 },
   searchInput: { flex: 1, fontSize: 15, color: '#374151' },
 
-  fab: { position: 'absolute', bottom: 30, right: 30, backgroundColor: '#10B981', width: 60, height: 60, borderRadius: 30, justifyContent: 'center', alignItems: 'center', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 5, elevation: 5 },
-  fabIcon: { fontSize: 30, color: 'white', fontWeight: 'bold' },
+  fab: {
+    position: 'absolute',
+    bottom: 30,
+    right: 30,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 5,
+    elevation: 5
+  }, fabIcon: { fontSize: 30, color: 'white', fontWeight: 'bold' },
 });
