@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system'; // EXPORT TOOL
 import * as Sharing from 'expo-sharing'; // SHARE TOOL
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View, useColorScheme } from 'react-native';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 
 import AddExpenseModal from '../../components/AddExpenseModal';
@@ -13,6 +13,11 @@ import ManageCategoryModal from '../../components/ManageCategoryModal';
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export default function HomeScreen() {
+  // --- PAGINATION CONSTANTS & STATE ---
+  const PAGE_SIZE = 20;
+  const [displayExpenses, setDisplayExpenses] = useState<any[]>([]); // Items currently visible
+  const [currentPage, setCurrentPage] = useState(1);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
   const [expenses, setExpenses] = useState<any[]>([]);
@@ -32,6 +37,8 @@ export default function HomeScreen() {
   const [pendingFilterMode, setPendingFilterMode] = useState('Month');
 
   useEffect(() => { loadData(); }, []);
+
+
 
   const theme = {
     bg: isDark ? '#121212' : '#F3F4F6',
@@ -68,6 +75,27 @@ export default function HomeScreen() {
       return true;
     });
   }, [expenses, filterMode, filterDate, searchQuery]);
+
+  // Logic to load more items when scrolling
+  const loadMoreItems = () => {
+    if (isLoadingMore || displayExpenses.length >= filteredExpenses.length) return;
+
+    setIsLoadingMore(true);
+    // Brief timeout to prevent UI stutter
+    setTimeout(() => {
+      const nextLimit = (currentPage + 1) * PAGE_SIZE;
+      const nextBatch = filteredExpenses.slice(0, nextLimit);
+      setDisplayExpenses(nextBatch);
+      setCurrentPage(prev => prev + 1);
+      setIsLoadingMore(false);
+    }, 400);
+  };
+
+  // Reset display list whenever the master 'filteredExpenses' changes (search/filter/delete)
+  useEffect(() => {
+    setCurrentPage(1);
+    setDisplayExpenses(filteredExpenses.slice(0, PAGE_SIZE));
+  }, [filteredExpenses]);
 
   const calculateTotal = () => {
     let total = 0;
@@ -171,10 +199,19 @@ export default function HomeScreen() {
       </View>
 
       <FlatList
-        data={filteredExpenses}
+        data={displayExpenses}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 100 }} // Space for FAB
+        onEndReached={loadMoreItems}
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={
+          isLoadingMore ? (
+            <View style={{ paddingVertical: 20 }}>
+              <ActivityIndicator size="small" color="#10B981" />
+            </View>
+          ) : null
+        }
         renderItem={({ item }) => (
           <ExpenseCard
             item={item}
